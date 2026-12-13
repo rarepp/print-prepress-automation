@@ -2,12 +2,10 @@
 
 A Python CLI and desktop GUI toolset built to eliminate manual pre-press bottlenecks, prevent print-run defects, and standardize multi-format print batches on production floor workstations.
 
-![Pre-Press Automation Desktop GUI]
 
 <img width="797" height="707" alt="image" src="https://github.com/user-attachments/assets/56071756-c107-46e7-80ee-ffd29796e663" />
 
 
-\---
 
 
 
