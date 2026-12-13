@@ -28,5 +28,4 @@ print-prepress-automation/
 │   ├── embed_fonts_gs.py       # Ghostscript prepress font embedding & subsetting wrapper
 │   └── flatten_and_merge.py    # High-DPI rasterization & multi-PDF consolidation
 ├── gui.py                      # Desktop operator interface (drag-and-drop + live execution log)
-├── Launch_PrePress.bat         # One-click Windows launcher (auto-provisions virtual environment)
 └── requirements.txt
