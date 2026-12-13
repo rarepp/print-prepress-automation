@@ -1,0 +1,31 @@
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# PyInstaller build artifacts (upload the .exe to GitHub Releases instead)
+build/
+dist/
+*.spec
+
+# Working files & sample print batches
+*.pdf
+*.jpg
+*.jpeg
+*.png
+input_pdfs/
+jpg_pages/
+output/
+output_sorted/
+
+# IDEs & OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
