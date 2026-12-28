@@ -11,6 +11,7 @@ try:
 except ImportError:
     HAS_DND = False
 
+from src.clean_book import clean_pdf
 from src.embed_fonts_gs import embed_fonts
 from src.flatten_and_merge import flatten_and_merge
 from src.repair_diacritics import fix_romanian_pdf_fonts
@@ -39,14 +40,16 @@ class PrePressGUI:
     def __init__(self, root: tk.Tk):
         self.root = root
         self.root.title("Print Pre-Press Automation Suite")
-        self.root.geometry("640x540")
-        self.root.resizable(False, False)
+        height = min(800, self.root.winfo_screenheight() - 80)
+        self.root.geometry(f"700x{height}")
+        self.root.minsize(700, 560)
         self.root.configure(padx=20, pady=16)
 
         self.selected_path = tk.StringVar(value="")
         self.selected_tool = tk.StringVar(value="sort")
         self.stats_only = tk.BooleanVar(value=False)
         self.dpi_var = tk.IntVar(value=200)
+        self.bw_mode = tk.BooleanVar(value=False)
 
         self._build_ui()
 
@@ -85,8 +88,9 @@ class PrePressGUI:
         self.drop_label.pack(fill="x", pady=(0, 8))
 
         if HAS_DND:
-            self.drop_label.drop_target_register(DND_FILES)
-            self.drop_label.dnd_bind("<<Drop>>", self._on_drop)
+            # Accept drops anywhere in the window, not only on the grey box
+            self.root.drop_target_register(DND_FILES)
+            self.root.dnd_bind("<<Drop>>", self._on_drop)
 
         btn_row = tk.Frame(drop_frame)
         btn_row.pack(fill="x")
@@ -111,6 +115,7 @@ class PrePressGUI:
             ("diacritics", "Repair Romanian Diacritics (ș, Ș, ț, Ț) — glyph redaction & font injection"),
             ("embed", "Embed & Subset Fonts (Ghostscript) — rebuilds press-ready PDF compliance"),
             ("flatten", "Rasterize & Merge Folder to Flattened PDF — prevents RIP layer errors"),
+            ("clean", "Clean Scanned Book — deskews, whitens paper & boosts faded text"),
         ]
 
         for val, label in operations:
@@ -128,11 +133,16 @@ class PrePressGUI:
 
         self.stats_check = ttk.Checkbutton(
             self.opts_frame,
-            text="Stats only (calculate average mm dimensions without splitting files)",
+            text="Stats only (total area & average dimensions, no files written)",
             variable=self.stats_only,
         )
         self.dpi_label = tk.Label(self.opts_frame, text="Raster DPI:")
         self.dpi_spin = ttk.Spinbox(self.opts_frame, from_=72, to=600, increment=50, textvariable=self.dpi_var, width=6)
+        self.bw_check = ttk.Checkbutton(
+            self.opts_frame,
+            text="Pure black & white (default is grayscale)",
+            variable=self.bw_mode,
+        )
 
         self._update_options()
 
@@ -146,7 +156,7 @@ class PrePressGUI:
 
         self.log_box = scrolledtext.ScrolledText(
             log_frame,
-            height=9,
+            height=12,
             font=("Consolas", 9),
             state="disabled",
             bg="#111827",
@@ -167,13 +177,22 @@ class PrePressGUI:
         elif tool == "flatten":
             self.dpi_label.pack(side="left", padx=(0, 6))
             self.dpi_spin.pack(side="left")
+        elif tool == "clean":
+            self.bw_check.pack(anchor="w")
 
     def _on_drop(self, event) -> None:
-        raw = event.data.strip()
-        if raw.startswith("{") and raw.endswith("}"):
-            raw = raw[1:-1]
-        self.selected_path.set(raw)
-        if os.path.isdir(raw):
+        # splitlist handles paths with spaces and multi-file drops
+        paths = self.root.tk.splitlist(event.data)
+        if not paths:
+            return
+        path = paths[0]
+        if not os.path.isdir(path) and not path.lower().endswith(".pdf"):
+            print(f"ERROR: Not a PDF file or folder: {path}")
+            return
+        if len(paths) > 1:
+            print(f"Multiple items dropped, using only: {os.path.basename(path)}")
+        self.selected_path.set(path)
+        if os.path.isdir(path):
             self.selected_tool.set("flatten")
             self._update_options()
 
@@ -228,6 +247,14 @@ class PrePressGUI:
                     raise ValueError("Flatten & Merge requires a folder containing PDF files.")
                 out_pdf = os.path.join(target, "combined_flattened.pdf")
                 flatten_and_merge(target, out_pdf, self.dpi_var.get())
+
+            elif tool == "clean":
+                if os.path.isdir(target):
+                    raise ValueError("Book cleaning requires a single PDF file.")
+                base, ext = os.path.splitext(target)
+                out_pdf = f"{base}_clean{ext}"
+                mode = "clean_bw" if self.bw_mode.get() else "clean_gray"
+                clean_pdf(target, out_pdf, mode=mode)
 
             print("--- Job completed successfully ---")
         except Exception as exc:
